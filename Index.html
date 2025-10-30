@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>LifeTrack Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --accent-color:#667eea;
+      --bg:#f8fafc;
+      --card-border:#e5e7eb;
+      --text:#111827;
+      --muted:#6b7280;
+      --font: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:var(--font);
+      background:var(--bg);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    .container{
+      max-width:380px;
+      margin:18px auto;
+      padding:12px;
+    }
+    .header{
+      background:linear-gradient(135deg,var(--accent-color),#764ba2);
+      color:#fff;
+      padding:22px;
+      border-radius:14px;
+      text-align:center;
+      box-shadow:0 10px 30px rgba(16,24,40,0.12);
+    }
+    .header h1{
+      margin:0;
+      font-size:22px;         /* increased heading size */
+      font-weight:800;
+      letter-spacing:0.2px;
+    }
+    .header p{ margin:6px 0 0; color:rgba(255,255,255,0.9); font-weight:600; }
+    .quick-actions{
+      display:grid;
+      grid-template-columns:repeat(2,1fr);
+      gap:12px;
+      margin:18px 0;
+    }
+    .action-card{
+      background:#fff;
+      border-radius:12px;
+      padding:16px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      text-align:center;
+      min-height:86px;
+      cursor:pointer;
+      border:1.5px solid var(--card-border);
+      box-shadow:0 8px 22px rgba(2,6,23,0.06);
+      transition:transform .08s ease, box-shadow .08s ease;
+      font-weight:700;
+      color:var(--text);
+    }
+    .action-card:hover{ transform:translateY(-3px); box-shadow:0 14px 36px rgba(2,6,23,0.10); }
+
+    .screen{
+      display:none;
+      background:#fff;
+      padding:14px;
+      border-radius:12px;
+      border:2px solid #e6e9f2;
+      box-shadow:0 8px 24px rgba(2,6,23,0.06);
+      margin-bottom:14px;
+      text-align:center;
+    }
+    .visible{ display:block; }
+    h3{ margin:8px 0 12px; font-size:18px; }
+    .sub-label{ color:var(--muted); font-size:13px; margin-bottom:8px; }
+
+    .chatbox{ height:220px; overflow:auto; text-align:left; border:1px solid #e6e7ee; padding:10px; border-radius:10px; margin-bottom:10px; }
+    .input-area{ display:flex; flex-direction:column; gap:8px; align-items:center; }
+
+    .btn{
+      width:100%;
+      max-width:320px;
+      padding:12px 14px;
+      border-radius:12px;
+      border:none;
+      background:var(--accent-color);
+      color:#fff;
+      font-weight:700;
+      cursor:pointer;
+      box-shadow:0 8px 22px rgba(102,126,234,0.18);
+    }
+    input[type="text"], input[type="number"], input[type="time"], select {
+      width:100%;
+      max-width:320px;
+      padding:10px;
+      border-radius:10px;
+      border:1.5px solid var(--card-border);
+      font-size:15px;
+      margin:6px auto;
+    }
+    .todo-item{ display:flex; justify-content:space-between; align-items:center; border-radius:8px; padding:8px; border:1px solid var(--card-border); margin:8px 0; }
+    .todo-item button{ background:#ef4444; color:#fff; border:none; padding:6px 10px; border-radius:8px; cursor:pointer; }
+
+    /* file input hidden */
+    #medicalFile{ display:none; }
+
+    /* small summaries */
+    .summary{ display:flex; gap:10px; justify-content:center; margin-top:8px; }
+    .summary .stat{ background:#f3f4f6; padding:8px 12px; border-radius:8px; font-weight:700; color:var(--text); }
+
+    canvas{ max-width:100%; margin:8px 0; }
+    .muted{ color:var(--muted); font-size:13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>LifeTrack Dashboard</h1>
+      <p>Welcome User</p>
+    </div>
+
+    <!-- Actions: now includes Upload medical files and Meal Tracking -->
+    <div class="quick-actions">
+      <div class="action-card" onclick="showScreen('chatbot')">💬 Chatbot</div>
+      <div class="action-card" onclick="showScreen('graph')">📊 Mood Graph</div>
+      <div class="action-card" onclick="showScreen('reminders')">✅ Reminders</div>
+      <div class="action-card" onclick="showScreen('timer')">⏱ Timer</div>
+      <div class="action-card" onclick="triggerMedicalUpload()">📂 Upload Medical Files</div>
+      <div class="action-card" onclick="showScreen('hydration')">💧 Hydration Monitor</div>
+      <div class="action-card" onclick="showScreen('sleep')">🌙 Sleep Analytics</div>
+      <div class="action-card" onclick="showScreen('meals')">🍽 Meal Tracking</div>
+    </div>
+
+    <!-- Hidden file input for Upload Medical Files -->
+    <input id="medicalFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.txt" multiple>
+
+    <!-- Chatbot -->
+    <div class="screen" id="chatbot">
+      <h3>Simple Chatbot</h3>
+      <div class="chatbox" id="chatbox"></div>
+      <div class="input-area">
+        <button class="btn" onclick="sendQuick('weather')">🌦 Weather</button>
+        <button class="btn" onclick="sendQuick('joke')">😂 Joke</button>
+        <button class="btn" onclick="sendQuick('study')">📚 Study Tip</button>
+      </div>
+    </div>
+
+    <!-- Mood graph -->
+    <div class="screen" id="graph">
+      <h3>Mood Graph</h3>
+      <p class="sub-label">Log a 1–10 mood score and track it visually.</p>
+      <button class="btn" onclick="promptMood()">Enter mood</button>
+      <p>Mood: <strong id="moodValue">5</strong></p>
+      <canvas id="moodChart" width="320" height="160"></canvas>
+    </div>
+
+    <!-- Reminders -->
+    <div class="screen" id="reminders">
+      <h3>Reminders</h3>
+      <input id="newReminder" type="text" placeholder="Add reminder (e.g., call family)"/>
+      <button class="btn" onclick="addReminder()">Add</button>
+      <div id="todoList"></div>
+    </div>
+
+    <!-- Timer -->
+    <div class="screen" id="timer">
+      <h3>Focus Timer</h3>
+      <input id="minutes" type="number" placeholder="Minutes"/>
+      <select id="alarmChoice">
+        <option value="alarm1">Beep</option>
+        <option value="alarm2">Marimba</option>
+        <option value="alarm3">Analog bell</option>
+        <option value="alarm4">Countdown ticks</option>
+        <option value="alarm5">Space alert</option>
+      </select>
+      <button class="btn" onclick="startTimer()">Start</button>
+      <div id="countdown" style="margin-top:10px;"></div>
+      <audio id="alarm1" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+      <audio id="alarm2" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_2e6f3e9b4b.mp3"></audio>
+      <audio id="alarm3" src="https://cdn.pixabay.com/download/audio/2021/09/30/audio_2c9b5f3b3d.mp3"></audio>
+      <audio id="alarm4" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_1a2b3c4d5e.mp3"></audio>
+      <audio id="alarm5" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_9f8e7d6c5b.mp3"></audio>
+    </div>
+
+    <!-- Hydration monitor (ml everywhere) -->
+    <div class="screen" id="hydration">
+      <h3>Hydration Monitor</h3>
+      <p class="sub-label">Set daily goal (ml), log intake (ml), and configure reminder interval (minutes).</p>
+      <input id="waterGoal" type="number" placeholder="Daily goal (ml)" value="2000"/>
+      <input id="waterIntake" type="number" placeholder="Log intake (ml)" value="250"/>
+      <button class="btn" onclick="logWater()">Add intake (ml)</button>
+      <div class="summary" style="margin-top:12px;">
+        <div class="stat">Consumed: <span id="waterConsumed">0</span> ml</div>
+        <div class="stat">Remaining: <span id="waterRemaining">2000</span> ml</div>
+      </div>
+      <input id="waterInterval" type="number" placeholder="Reminder interval (minutes)" value="60"/>
+      <button class="btn" onclick="startWaterReminders()">Start reminders</button>
+      <button class="btn" onclick="stopWaterReminders()">Stop reminders</button>
+      <canvas id="waterChart" width="320" height="160"></canvas>
+    </div>
+
+    <!-- Sleep analytics -->
+    <div class="screen" id="sleep">
+      <h3>Sleep Analytics</h3>
+      <p class="sub-label">Log sleep and wake times; get last-night duration and 7-day average.</p>
+      <input id="sleepTime" type="time"/>
+      <input id="wakeTime" type="time"/>
+      <button class="btn" onclick="logSleep()">Log sleep</button>
+      <p>Last duration: <strong id="lastSleepDuration">0h 0m</strong></p>
+      <p>7-day average: <strong id="avgSleepDuration">0h 0m</strong></p>
+      <canvas id="sleepChart" width="320" height="160"></canvas>
+    </div>
+
+    <!-- Meal tracking -->
+    <div class="screen" id="meals">
+      <h3>Meal Tracking</h3>
+      <p class="sub-label">Add meals with calories and portion (ml or g). Daily totals and 7-day summary provided.</p>
+
+      <input id="mealName" type="text" placeholder="Meal name (e.g., Breakfast - Oats)"/>
+      <input id="mealPortion" type="number" placeholder="Portion (ml or g)"/>
+      <input id="mealCalories" type="number" placeholder="Calories (kcal)"/>
+      <button class="btn" onclick="addMeal()">Add meal</button>
+
+      <div class="summary" style="margin-top:12px;">
+        <div class="stat">Today kcal: <span id="todayCalories">0</span></div>
+        <div class="stat">Today portions: <span id="todayPortions">0</span></div>
+      </div>
+
+      <p class="muted">Recent entries</p>
+      <div id="mealList"></div>
+
+      <p class="muted" style="margin-top:12px;">Healthy eating tips (tap below to view)</p>
+      <button class="btn" onclick="showTips()">Show 50 Healthy Food Tips</button>
+      <div id="tipsContainer" style="text-align:left; margin-top:10px; display:none; max-height:260px; overflow:auto; border:1px solid var(--card-border); padding:8px; border-radius:8px;"></div>
+
+      <canvas id="mealsChart" width="320" height="160" style="margin-top:10px;"></canvas>
+    </div>
+
+  </div>
+
+  <script>
+    // Navigation helper
+    function showScreen(id){
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('visible'));
+      document.getElementById(id).classList.add('visible');
+    }
+
+    // Upload medical files
+    function triggerMedicalUpload(){
+      document.getElementById('medicalFile').click();
+    }
+    document.getElementById('medicalFile').addEventListener('change', function(e){
+      const files = Array.from(this.files || []);
+      if(!files.length) return;
+      alert(files.length + " file(s) selected.");
+      // For MIT App Inventor, you can pass file names via WebViewString or EvaluateJavascript if needed.
+      // Example: window.WebViewInterface && window.WebViewInterface.postMessage(JSON.stringify({files: files.map(f=>f.name)}));
+    });
+
+    // Chatbot arrays (jokes & tips were added earlier)
+    const jokes = [
+      "Why don’t skeletons fight? They don’t have the guts!",
+      "Why did the math book look sad? It had too many problems.",
+      "Why can’t your nose be 12 inches long? Because then it would be a foot!",
+      "Why did the scarecrow win an award? He was outstanding in his field!",
+      "What do you call fake spaghetti? An impasta!",
+      "Why did the bicycle fall over? It was two-tired!",
+      "Why don’t eggs tell jokes? They’d crack each other up!",
+      "What do you call cheese that isn’t yours? Nacho cheese!",
+      "Why did the golfer bring two pairs of pants? In case he got a hole in one!",
+      "Why did the tomato blush? It saw the salad dressing!",
+      "Why don’t scientists trust atoms? Because they make up everything!",
+      "Why did the cookie go to the doctor? It was feeling crummy!",
+      "Why did the computer go to therapy? It had too many bytes!",
+      "Why did the student eat his homework? The teacher said it was a piece of cake!",
+      "Why did the cat sit on the computer? To keep an eye on the mouse!",
+      "Why did the banana go to the party? Because it was a-peeling!",
+      "Why did the chicken join a band? Because it had the drumsticks!",
+      "Why did the fish blush? Because it saw the ocean’s bottom!",
+      "Why did the frog take the bus? His car got toad!",
+      "Why did the bee get married? Because he found his honey!",
+      "Why did the pencil go to the principal’s office? It had a point to make!",
+      "Why did the broom get a promotion? It swept the competition!",
+      "Why did the grape stop in the road? It ran out of juice!",
+      "Why did the light bulb go to school? To get a little brighter!",
+      "Why did the duck get a job? He was tired of winging it!",
+      "Why did the elephant bring a suitcase? He was going on a trunk trip!",
+      "Why did the calendar apply for a job? It wanted to work full time!",
+      "Why did the robot go on vacation? It needed to recharge!",
+      "Why did the donut go to therapy? It felt empty inside!",
+      "Why did the dog sit in the shade? He didn’t want to be a hot dog!",
+      "Why did the astronaut break up? He needed space!",
+      "Why did the fish get bad grades? Because it was below sea level!",
+      "Why did the cow go to space? To see the moooon!",
+      "Why did the skeleton skip the dance? He had no body to go with!",
+      "Why did the kangaroo stop coffee? It made him too jumpy!",
+      "Why did the snowman call a cab? He had a meltdown!",
+      "Why did the pirate buy an eye patch? Because he couldn’t afford an iPhone!",
+      "Why did the balloon go near the needle? To pop the question!",
+      "Why did the horse go behind the tree? To change his jockeys!",
+      "Why did the snail paint an S on his car? So people would say, ‘Look at that S-car go!’",
+      "Why did the giraffe get bad grades? He had his head in the clouds!",
+      "Why did the owl get promoted? He was a real hoot!",
+      "Why did the mirror fail the test? It couldn’t reflect well!",
+      "Why did the volcano get a promotion? It was on fire!",
+      "Why did the sandwich go to the gym? To get shredded!",
+      "Why did the book join the police? It wanted to go undercover!",
+      "Why did the clock get detention? It was tocking too much!",
+      "Why did the spider start a blog? To spin a web of stories!",
+      "Why did the egg hide? It was a little chicken!"
+    ];
+    const studyTips = [
+      "Break study sessions into 25-minute chunks with 5-minute breaks.",
+      "Teach what you learn — explaining helps retention.",
+      "Use flashcards for active recall.",
+      "Review material within 24 hours.",
+      "Create a distraction-free study space.",
+      "Set clear goals for each session.",
+      "Use mnemonic devices.",
+      "Practice past papers under timed conditions.",
+      "Summarize notes in your own words.",
+      "Use diagrams and mind maps.",
+      "Sleep well — memory consolidates during rest.",
+      "Stay hydrated and eat brain-friendly foods.",
+      "Avoid multitasking.",
+      "Use spaced repetition.",
+      "Study at your peak energy time.",
+      "Group study for tough topics.",
+      "Use apps like Anki or Quizlet.",
+      "Record yourself explaining topics.",
+      "Color-code notes.",
+      "Reward yourself after tasks.",
+      "Spread learning over days, not cramming.",
+      "Apply the Feynman technique.",
+      "Take movement/stretch breaks.",
+      "Turn off notifications.",
+      "Use background music if it helps.",
+      "Make a weekly checklist.",
+      "Start with the hardest subject.",
+      "Use real-world examples.",
+      "Ask questions to deepen understanding.",
+      "Use sticky notes for key facts.",
+      "Teach a friend or sibling.",
+      "Watch short explainer videos.",
+      "Keep a study journal.",
+      "Visualize exam success.",
+      "Don’t hesitate to ask for help.",
+      "Stay consistent with daily effort.",
+      "Use analogies to simplify.",
+      "Practice writing essays.",
+      "Limit social media.",
+      "Use timers to stay on track.",
+      "Keep your desk tidy.",
+      "Drink water before and during study.",
+      "Use site blockers for focus.",
+      "Make your own quizzes.",
+      "Combine words + visuals (dual coding).",
+      "Celebrate small wins.",
+      "Stay positive — mindset matters.",
+      "Track your time to find patterns.",
+      "Reflect on what worked and what didn’t.",
+      "Balance study with exercise and relaxation."
+    ];
+
+    function sendQuick(type){
+      const chatbox = document.getElementById('chatbox');
+      let userText="", reply="";
+      if(type==='weather'){ userText="What is the weather?"; reply="It's sunny and 28°C today!"; }
+      else if(type==='joke'){ userText="Tell me a joke"; reply = jokes[Math.floor(Math.random()*jokes.length)]; }
+      else if(type==='study'){ userText="Give me a study tip"; reply = studyTips[Math.floor(Math.random()*studyTips.length)]; }
+      chatbox.innerHTML += `<p><strong>You:</strong> ${userText}</p><p><strong>Bot:</strong> ${reply}</p>`;
+      chatbox.scrollTop = chatbox.scrollHeight;
+    }
+
+    // Reminders
+    function addReminder(){
+      const text = document.getElementById('newReminder').value.trim();
+      if(!text) return;
+      const container = document.getElementById('todoList');
+      const el = document.createElement('div');
+      el.className='todo-item';
+      el.innerHTML = `<span>${text}</span><div><button onclick="this.closest('.todo-item').remove()">Delete</button></div>`;
+      container.prepend(el);
+      document.getElementById('newReminder').value='';
+    }
+
+    // Mood chart
+    function promptMood(){
+      const value = prompt("Enter your mood (1-10):","5");
+      const num = Number(value);
+      if(num>=1 && num<=10){
+        document.getElementById('moodValue').textContent = num;
+        if(window.moodChart){ moodChart.data.datasets[0].data[0] = num; moodChart.update(); }
+      } else alert("Please enter 1-10");
+    }
+    function initMoodChart(){
+      const ctx = document.getElementById('moodChart').getContext('2d');
+      window.moodChart = new Chart(ctx,{type:'bar', data:{labels:['Mood'], datasets:[{label:'Mood', data:[5], backgroundColor:'#667eea'}]}, options:{scales:{y:{beginAtZero:true,max:10}}}});
+    }
+
+    // Timer
+    function startTimer(){
+      const minutes = parseInt(document.getElementById('minutes').value,10);
+      if(isNaN(minutes)||minutes<=0) return;
+      let seconds = minutes*60;
+      const countdown = document.getElementById('countdown');
+      const alarm = document.getElementById(document.getElementById('alarmChoice').value);
+      const interval = setInterval(()=>{
+        const m = Math.floor(seconds/60), s = seconds%60;
+        countdown.textContent = `${m}:${s<10?'0':''}${s}`;
+        if(--seconds < 0){ clearInterval(interval); alarm.currentTime=0; alarm.play(); }
+      },1000);
+    }
+
+    // Hydration monitor (ml)
+    let waterConsumed = 0;
+    let waterReminderTimer = null;
+    let waterChart = null;
+    function updateWaterUI(){
+      const goal = Number(document.getElementById('waterGoal').value || 0);
+      document.getElementById('waterConsumed').textContent = waterConsumed;
+      document.getElementById('waterRemaining').textContent = Math.max(goal - waterConsumed, 0);
+      if(waterChart){
+        waterChart.data.datasets[0].data = [waterConsumed, Math.max(goal - waterConsumed, 0)];
+        waterChart.update();
+      }
+    }
+    function logWater(){
+      const intake = Number(document.getElementById('waterIntake').value || 0);
+      if(intake <=0) return alert("Enter ml value");
+      waterConsumed += intake;
+      updateWaterUI();
+    }
+    function startWaterReminders(){
+      const mins = Number(document.getElementById('waterInterval').value || 0);
+      if(mins <=0) return alert("Enter minutes interval");
+      stopWaterReminders();
+      alert("Hydration reminders started every "+mins+" minute(s).");
+      waterReminderTimer = setInterval(()=>{ alert("Hydration reminder: drink water ("+document.getElementById('waterIntake').value+" ml recommended)"); }, mins*60000);
+    }
+    function stopWaterReminders(){ if(waterReminderTimer){ clearInterval(waterReminderTimer); waterReminderTimer=null; alert("Hydration reminders stopped."); } }
+    function initWaterChart(){
+      const ctx = document.getElementById('waterChart').getContext('2d');
+      const goal = Number(document.getElementById('waterGoal').value || 2000);
+      waterChart = new Chart(ctx, { type:'doughnut', data:{ labels:['Consumed','Remaining'], datasets:[{ data:[0,goal], backgroundColor:['#34d399','#e5e7eb'] }] }, options:{ plugins:{ legend:{ position:'bottom' } }, cutout:'60%'}});
+      updateWaterUI();
+    }
+
+    // Sleep analytics
+    const sleepLogs = []; // {date, hours}
+    let sleepChart = null;
+    function logSleep(){
+      const s = document.getElementById('sleepTime').value;
+      const w = document.getElementById('wakeTime').value;
+      if(!s||!w) return alert("Select both times");
+      const [sh,sm]=s.split(':').map(Number), [wh,wm]=w.split(':').map(Number);
+      let start = sh*60+sm, end = wh*60+wm;
+      if(end <= start) end += 24*60;
+      const mins = end-start, hours = mins/60;
+      document.getElementById('lastSleepDuration').textContent = `${Math.floor(hours)}h ${Math.round((hours%1)*60)}m`;
+      const today = new Date().toISOString().slice(0,10);
+      sleepLogs.push({date:today, hours});
+      const last7 = sleepLogs.slice(-7);
+      const avg = last7.reduce((a,b)=>a+b.hours,0)/last7.length;
+      document.getElementById('avgSleepDuration').textContent = `${Math.floor(avg)}h ${Math.round((avg%1)*60)}m`;
+      updateSleepChart();
+    }
+    function initSleepChart(){
+      const ctx = document.getElementById('sleepChart').getContext('2d');
+      sleepChart = new Chart(ctx,{ type:'bar', data:{ labels:[], datasets:[{ label:'Hours', data:[], backgroundColor:'#a78bfa' }] }, options:{ scales:{ y:{ beginAtZero:true, max:12 } }, plugins:{ legend:{ display:false } } } });
+    }
+    function updateSleepChart(){
+      if(!sleepChart) return;
+      const last7 = sleepLogs.slice(-7);
+      sleepChart.data.labels = last7.map(l=>l.date.slice(5));
+      sleepChart.data.datasets[0].data = last7.map(l=>Number(l.hours.toFixed(2)));
+      sleepChart.update();
+    }
+
+    // Meal tracking
+    // Simple local storage approach; MIT App Inventor WebViewer can read via EvaluateJavascript/WebViewString if needed.
+    function getTodayKey(){ return 'meals_'+(new Date().toISOString().slice(0,10)); }
+    function loadMeals(){
+      try {
+        return JSON.parse(localStorage.getItem(getTodayKey())||'[]');
+      } catch(e){ return []; }
+    }
+    function saveMeals(list){
+      localStorage.setItem(getTodayKey(), JSON.stringify(list));
+    }
+    function renderMeals(){
+      const list = loadMeals();
+      const container = document.getElementById('mealList');
+      container.innerHTML = '';
+      let totalCalories=0, totalPortion=0;
+      list.slice().reverse().forEach(m=>{
+        const el = document.createElement('div');
+        el.className='todo-item';
+        el.innerHTML = `<div style="text-align:left"><strong>${m.name}</strong><div class="muted">${m.portion} unit • ${m.calories} kcal</div></div>
+          <div><button onclick="removeMeal(${m.id})">Delete</button></div>`;
+        container.appendChild(el);
+        totalCalories += Number(m.calories || 0);
+        totalPortion += Number(m.portion || 0);
+      });
+      document.getElementById('todayCalories').textContent = totalCalories;
+      document.getElementById('todayPortions').textContent = totalPortion;
+      updateMealsChart(list);
+    }
+    function addMeal(){
+      const name = document.getElementById('mealName').value.trim();
+      const portion = Number(document.getElementById('mealPortion').value || 0);
+      const calories = Number(document.getElementById('mealCalories').value || 0);
+      if(!name) return alert("Enter meal name");
+      const list = loadMeals();
+      const entry = { id: Date.now(), name, portion, calories, ts: Date.now() };
+      list.push(entry);
+      saveMeals(list);
+      document.getElementById('mealName').value=''; document.getElementById('mealPortion').value=''; document.getElementById('mealCalories').value='';
+      renderMeals();
+    }
+    function removeMeal(id){
+      let list = loadMeals();
+      list = list.filter(m=>m.id !== id);
+      saveMeals(list);
+      renderMeals();
+    }
+    let mealsChart = null;
+    function initMealsChart(){
+      const ctx = document.getElementById('mealsChart').getContext('2d');
+      mealsChart = new Chart(ctx,{ type:'pie', data:{ labels:['kcal consumed','remaining'], datasets:[{ data:[0,2000], backgroundColor:['#f97316','#e5e7eb'] }] }, options:{ plugins:{ legend:{ position:'bottom' } } }});
+      renderMeals();
+    }
+    function updateMealsChart(list){
+      if(!mealsChart) return;
+      const total = list.reduce((s,m)=>s+(Number(m.calories)||0),0);
+      const target = 2000;
+      mealsChart.data.labels = ['Consumed kcal','Remaining kcal'];
+      mealsChart.data.datasets[0].data = [total, Math.max(target - total, 0)];
+      mealsChart.update();
+    }
+
+    // Show 50 healthy food tips
+    const mealTips = [
+      "Eat a colorful plate — fruits and vegetables of different colors.",
+      "Include lean protein with every meal (eggs, legumes, fish, chicken).",
+      "Choose whole grains over refined grains.",
+      "Snack on nuts and seeds instead of chips.",
+      "Drink water before meals to prevent overeating.",
+      "Favor cooking at home to control ingredients.",
+      "Keep portion sizes moderate and consistent.",
+      "Include a source of healthy fat (avocado, olive oil).",
+      "Limit sugary drinks and choose water or herbal tea.",
+      "Eat fiber-rich foods to support digestion and satiety.",
+      "Plan meals ahead to avoid impulsive fast food.",
+      "Start the day with a balanced breakfast.",
+      "Combine protein and carbs for sustained energy.",
+      "Add vegetables to sandwiches and omelettes.",
+      "Use spices and herbs to flavor instead of salt.",
+      "Opt for low-fat dairy or dairy alternatives if needed.",
+      "Choose grilled, baked, or steamed foods over fried.",
+      "Choose fresh fruit or yogurt for dessert.",
+      "Include legumes as a low-cost protein option.",
+      "Rotate your protein sources for variety.",
+      "Read labels and avoid trans fats or excessive sugar.",
+      "Use healthy swaps like zucchini noodles for pasta.",
+      "Prepare simple salads with mixed greens and seeds.",
+      "Use hummus or Greek yogurt dips for veggies.",
+      "Keep healthy snacks visible and accessible.",
+      "Reduce processed meat intake; choose lean options.",
+      "Balance treats with healthier daily choices.",
+      "Have a small protein-rich snack before workouts.",
+      "Limit late-night heavy meals that disrupt sleep.",
+      "Add chia or flax seeds to smoothies for omega-3s.",
+      "Use brown rice or quinoa instead of white rice.",
+      "Include fermented foods for gut health (yogurt, idli).",
+      "Avoid skipping meals which can lead to overeating later.",
+      "Cook in batches and freeze portions for busy days.",
+      "Use baking, grilling or air-frying instead of deep frying.",
+      "Pick whole fruit instead of fruit juice.",
+      "Incorporate leafy greens daily (spinach, kale).",
+      "Opt for unsweetened nut butters and spreads.",
+      "Be mindful when eating — chew slowly and enjoy.",
+      "Limit sugary cereals; choose oats or muesli.",
+      "Choose beans and lentils as protein-rich mains.",
+      "Use citrus and vinegar for dressings instead of heavy creams.",
+      "Try meatless meals a few times a week.",
+      "Rotate seasonal vegetables for freshness and nutrients.",
+      "Store pre-cut veggies for faster healthy snacking.",
+      "Watch portion sizes of calorie-dense foods like nuts.",
+      "Seek balance: carbs, protein, fats, fiber every meal.",
+      "Consult a nutritionist for personalized guidance."
+    ];
+    function showTips(){
+      const c = document.getElementById('tipsContainer');
+      c.style.display = c.style.display === 'none' ? 'block' : 'none';
+      if(c.innerHTML) return;
+      c.innerHTML = mealTips.map((t,i)=>`<div style="padding:6px 4px;border-bottom:1px solid #eef2ff"><strong>${i+1}.</strong> ${t}</div>`).join('');
+    }
+
+    // Init charts on load
+    window.onload = function(){
+      initMoodChart();
+      initWaterChart();
+      initSleepChart();
+      initMealsChart();
+      // default view
+      showScreen('chatbot');
+      // restore waterConsumed from local storage (optional)
+      try{ waterConsumed = Number(localStorage.getItem('waterConsumed')||0); updateWaterUI(); }catch(e){}
+      renderMeals();
+    };
+
+    // Persist water consumed periodically
+    setInterval(()=>{ try{ localStorage.setItem('waterConsumed', String(waterConsumed)); }catch(e){} }, 5000);
+
+  </script>
+</body>
+</html>
